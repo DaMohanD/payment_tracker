@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Bills — Payment Tracker{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="mb-0"><i class="bi bi-file-earmark-text me-2"></i>Bills</h2>
+  <a href="/bills/add" class="btn btn-primary">
+    <i class="bi bi-plus-circle me-1"></i>Add Bill
+  </a>
+</div>
+
+<!-- Filter bar -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <form method="get" action="/bills/" class="row g-2 align-items-end">
+      <div class="col-sm-3">
+        <label class="form-label small fw-semibold">Location</label>
+        <select name="location_id" class="form-select form-select-sm">
+          <option value="">All Locations</option>
+          {% for loc in locations %}
+          <option value="{{ loc.id }}" {% if filters.location_id == loc.id %}selected{% endif %}>
+            {{ loc.name }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-2">
+        <label class="form-label small fw-semibold">Type</label>
+        <select name="payment_type" class="form-select form-select-sm">
+          <option value="">All Types</option>
+          {% for pt in payment_types %}
+          <option value="{{ pt.value }}" {% if filters.payment_type == pt.value %}selected{% endif %}>
+            {{ pt.value.replace("_", " ") }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-2">
+        <label class="form-label small fw-semibold">Status</label>
+        <select name="status" class="form-select form-select-sm">
+          <option value="">All Statuses</option>
+          {% for s in statuses %}
+          <option value="{{ s.value }}" {% if filters.status == s.value %}selected{% endif %}>
+            {{ s.value }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-2">
+        <label class="form-label small fw-semibold">Due From</label>
+        <input type="date" name="date_from" class="form-control form-control-sm"
+               value="{{ filters.date_from or '' }}">
+      </div>
+      <div class="col-sm-2">
+        <label class="form-label small fw-semibold">Due To</label>
+        <input type="date" name="date_to" class="form-control form-control-sm"
+               value="{{ filters.date_to or '' }}">
+      </div>
+      <div class="col-sm-1 d-flex gap-1">
+        <button type="submit" class="btn btn-primary btn-sm w-100">Filter</button>
+      </div>
+      {% if filters.location_id or filters.payment_type or filters.status or filters.date_from or filters.date_to %}
+      <div class="col-12">
+        <a href="/bills/" class="btn btn-sm btn-outline-secondary">
+          <i class="bi bi-x-circle me-1"></i>Clear Filters
+        </a>
+      </div>
+      {% endif %}
+    </form>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-0">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>#</th>
+          <th>Type</th>
+          <th>Description / Invoice</th>
+          <th>Payee / Vendor</th>
+          <th>Location</th>
+          <th class="text-end">Amount (₹)</th>
+          <th class="text-end">Paid (₹)</th>
+          <th class="text-end">Balance (₹)</th>
+          <th>Status</th>
+          <th>Due</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in bills %}
+        {% set paid = paid_by_bill.get(b.id, 0) %}
+        <tr onclick="window.location='/bills/{{ b.id }}'" style="cursor:pointer">
+          <td>{{ b.id }}</td>
+          <td>
+            <span class="badge type-badge-{{ b.payment_type.value }}">
+              {{ b.payment_type.value.replace("_", " ") }}
+            </span>
+          </td>
+          <td>{{ b.description or b.invoice_number or "—" }}</td>
+          <td>{{ b.vendor.name if b.vendor else (b.payee_name or "—") }}</td>
+          <td>{{ b.location.name }}</td>
+          <td class="text-end">{{ "{:,.0f}".format(b.amount) }}</td>
+          <td class="text-end text-success">{{ "{:,.0f}".format(paid) }}</td>
+          <td class="text-end text-danger">{{ "{:,.0f}".format(b.amount - paid) }}</td>
+          <td>
+            {% if b.status.value == "PAID" %}
+              <span class="badge bg-success">Paid</span>
+            {% elif b.status.value == "PARTIAL" %}
+              <span class="badge bg-warning text-dark">Partial</span>
+            {% else %}
+              <span class="badge bg-danger">Pending</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if b.due_date %}
+              {% if b.due_date.date() < today and b.status.value != "PAID" %}
+                <span class="text-danger fw-semibold">{{ b.due_date.strftime("%d %b %Y") }}</span>
+              {% else %}
+                {{ b.due_date.strftime("%d %b %Y") }}
+              {% endif %}
+            {% else %}
+              —
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="10" class="text-center text-muted py-4">
+            No bills yet. <a href="/bills/add">Add one!</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,68 @@
+/* Payment Tracker — custom styles */
+
+body {
+  background-color: #f5f6fa;
+  font-size: 0.925rem;
+}
+
+.navbar-brand {
+  font-size: 1.1rem;
+  letter-spacing: 0.5px;
+}
+
+.card {
+  border-radius: 0.6rem;
+}
+
+.card-header {
+  border-bottom: 1px solid rgba(0,0,0,.06);
+  border-radius: 0.6rem 0.6rem 0 0 !important;
+  padding: 0.75rem 1rem;
+}
+
+.table th {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #6c757d;
+}
+
+.table td {
+  vertical-align: middle;
+}
+
+/* Payment type badge colours */
+.type-badge-VENDOR_INVOICE  { background-color: #0d6efd; color: #fff; }
+.type-badge-PETTY_CASH      { background-color: #6610f2; color: #fff; }
+.type-badge-GST             { background-color: #d63384; color: #fff; }
+.type-badge-TDS             { background-color: #fd7e14; color: #fff; }
+.type-badge-RENT            { background-color: #20c997; color: #fff; }
+.type-badge-ADMIN            { background-color: #20c940; color: #fff; }
+.type-badge-OTHER           { background-color: #6c757d; color: #fff; }
+
+/* All type-badge share badge base */
+[class^="type-badge-"] {
+  display: inline-block;
+  padding: 0.25em 0.6em;
+  font-size: 0.75em;
+  font-weight: 600;
+  border-radius: 0.35em;
+  white-space: nowrap;
+}
+
+/* Clickable rows */
+.table tbody tr:hover {
+  background-color: rgba(13, 110, 253, 0.04);
+}
+
+/* Progress bar */
+.progress {
+  border-radius: 999px;
+}
+
+/* Sidebar list items */
+.list-group-item {
+  font-size: 0.9rem;
+  padding: 0.6rem 1rem;
+}

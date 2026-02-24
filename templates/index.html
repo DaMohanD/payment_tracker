@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Payment Tracker{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="mb-0"><i class="bi bi-speedometer2 me-2"></i>Dashboard</h2>
+  <div class="d-flex gap-2">
+    <a href="/bills/add" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-file-earmark-plus me-1"></i>Add Bill
+    </a>
+    <a href="/vendor-payments/add" class="btn btn-primary btn-sm">
+      <i class="bi bi-cash-coin me-1"></i>Make Payment
+    </a>
+  </div>
+</div>
+
+<!-- Summary cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm bg-danger text-white h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="small text-white-50 text-uppercase fw-bold">Total Pending</div>
+            <div class="fs-3 fw-bold">₹{{ "{:,.2f}".format(total_pending) }}</div>
+          </div>
+          <i class="bi bi-hourglass-split fs-1 opacity-50"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm bg-success text-white h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="small text-white-50 text-uppercase fw-bold">Paid This Month</div>
+            <div class="fs-3 fw-bold">₹{{ "{:,.2f}".format(paid_this_month) }}</div>
+          </div>
+          <i class="bi bi-check-circle fs-1 opacity-50"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm bg-warning text-dark h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="small opacity-75 text-uppercase fw-bold">Overdue Bills</div>
+            <div class="fs-3 fw-bold">{{ overdue_count }}</div>
+          </div>
+          <i class="bi bi-exclamation-triangle fs-1 opacity-50"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <!-- By Location -->
+  <div class="col-md-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white fw-bold">
+        <i class="bi bi-geo-alt me-1 text-primary"></i>Breakdown by Location
+      </div>
+      <div class="card-body p-0">
+        <table class="table table-sm table-hover mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Location</th>
+              <th class="text-end">Bills</th>
+              <th class="text-end">Total (₹)</th>
+              <th class="text-end">Paid (₹)</th>
+              <th class="text-end">Balance (₹)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for stat in location_stats %}
+            <tr>
+              <td>{{ stat.name }}</td>
+              <td class="text-end">{{ stat.count or 0 }}</td>
+              <td class="text-end">{{ "{:,.0f}".format(stat.total or 0) }}</td>
+              <td class="text-end text-success">{{ "{:,.0f}".format(stat.paid or 0) }}</td>
+              <td class="text-end text-danger">{{ "{:,.0f}".format((stat.total or 0) - (stat.paid or 0)) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-muted py-3">No data</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- By Payment Type -->
+  <div class="col-md-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white fw-bold">
+        <i class="bi bi-tags me-1 text-primary"></i>Breakdown by Type
+      </div>
+      <div class="card-body p-0">
+        <table class="table table-sm table-hover mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Type</th>
+              <th class="text-end">Count</th>
+              <th class="text-end">Total (₹)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for stat in type_stats %}
+            <tr>
+              <td>
+                <span class="badge type-badge-{{ stat.payment_type.value }}">
+                  {{ stat.payment_type.value.replace("_", " ") }}
+                </span>
+              </td>
+              <td class="text-end">{{ stat.count }}</td>
+              <td class="text-end">₹{{ "{:,.0f}".format(stat.total or 0) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-center text-muted py-3">No data</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent payments -->
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <span class="fw-bold"><i class="bi bi-clock-history me-1 text-primary"></i>Recent Payments</span>
+    <a href="/vendor-payments/" class="btn btn-sm btn-outline-primary">View All</a>
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>#</th>
+          <th>Date</th>
+          <th>Vendor / Payee</th>
+          <th>Mode</th>
+          <th>Reference</th>
+          <th class="text-end">Amount (₹)</th>
+          <th>Bills Covered</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in recent_payments %}
+        <tr onclick="window.location='/vendor-payments/{{ p.id }}'" style="cursor:pointer">
+          <td>{{ p.id }}</td>
+          <td>{{ p.payment_date.strftime("%d %b %Y") }}</td>
+          <td>{{ p.vendor.name if p.vendor else (p.payee_name or "—") }}</td>
+          <td><span class="badge bg-secondary">{{ p.payment_mode.value.replace("_"," ") }}</span></td>
+          <td>{{ p.reference_number or "—" }}</td>
+          <td class="text-end fw-semibold">{{ "{:,.0f}".format(p.total_amount) }}</td>
+          <td>
+            <span class="badge bg-light text-dark border">{{ p.allocations | length }}</span>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="text-center text-muted py-4">
+            No payments yet. <a href="/vendor-payments/add">Make one!</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% block title %}Bill #{{ bill.id }} — Payment Tracker{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="mb-0">
+    <i class="bi bi-file-earmark-text me-2"></i>Bill #{{ bill.id }}
+    {% if bill.status.value == "PAID" %}
+      <span class="badge bg-success fs-6 ms-2">Paid</span>
+    {% elif bill.status.value == "PARTIAL" %}
+      <span class="badge bg-warning text-dark fs-6 ms-2">Partial</span>
+    {% else %}
+      <span class="badge bg-danger fs-6 ms-2">Pending</span>
+    {% endif %}
+  </h2>
+  <a href="/bills/" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Back to Bills
+  </a>
+</div>
+
+{% if error == "has_payments" %}
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+  <i class="bi bi-exclamation-triangle me-2"></i>
+  This bill cannot be deleted because it has payment allocations linked to it.
+  Delete the associated payments first.
+  <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+<!-- Summary bar -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm bg-primary text-white">
+      <div class="card-body py-3">
+        <div class="small text-white-50 text-uppercase fw-bold">Bill Amount</div>
+        <div class="fs-4 fw-bold">₹{{ "{:,.2f}".format(bill.amount) }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm bg-success text-white">
+      <div class="card-body py-3">
+        <div class="small text-white-50 text-uppercase fw-bold">Paid</div>
+        <div class="fs-4 fw-bold">₹{{ "{:,.2f}".format(paid_amount) }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm bg-danger text-white">
+      <div class="card-body py-3">
+        <div class="small text-white-50 text-uppercase fw-bold">Balance</div>
+        <div class="fs-4 fw-bold">₹{{ "{:,.2f}".format(bill.amount - paid_amount) }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Edit form -->
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-bold">
+        <i class="bi bi-pencil me-1 text-primary"></i>Edit Bill
+      </div>
+      <div class="card-body p-4">
+        <form method="post" action="/bills/{{ bill.id }}/edit">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Payment Type <span class="text-danger">*</span></label>
+              <select name="payment_type" class="form-select" required>
+                {% for pt in payment_types %}
+                <option value="{{ pt.value }}" {% if bill.payment_type == pt %}selected{% endif %}>
+                  {{ pt.value.replace("_", " ") }}
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Location <span class="text-danger">*</span></label>
+              <select name="location_id" class="form-select" required>
+                {% for loc in locations %}
+                <option value="{{ loc.id }}" {% if bill.location_id == loc.id %}selected{% endif %}>
+                  {{ loc.name }}
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Vendor</label>
+              <select name="vendor_id" class="form-select">
+                <option value="">— None / Petty Cash —</option>
+                {% for v in vendors %}
+                <option value="{{ v.id }}" {% if bill.vendor_id == v.id %}selected{% endif %}>
+                  {{ v.name }}
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Payee Name</label>
+              <input type="text" name="payee_name" class="form-control"
+                     value="{{ bill.payee_name or '' }}">
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Invoice Number</label>
+              <input type="text" name="invoice_number" class="form-control"
+                     value="{{ bill.invoice_number or '' }}">
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Due Date</label>
+              <input type="date" name="due_date" class="form-control"
+                     value="{{ bill.due_date.strftime('%Y-%m-%d') if bill.due_date else '' }}">
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Amount (₹) <span class="text-danger">*</span></label>
+              {% if bill.allocations %}
+              <input type="number" name="amount" class="form-control" step="0.01"
+                     value="{{ bill.amount }}" disabled>
+              <div class="form-text text-warning">
+                <i class="bi bi-lock me-1"></i>Amount cannot be changed after payments have been allocated.
+              </div>
+              {% else %}
+              <input type="number" name="amount" class="form-control" step="0.01"
+                     min="0.01" value="{{ bill.amount }}" required>
+              {% endif %}
+            </div>
+
+            <div class="col-12">
+              <label class="form-label fw-semibold">Description</label>
+              <input type="text" name="description" class="form-control"
+                     value="{{ bill.description or '' }}">
+            </div>
+
+            <div class="col-12">
+              <label class="form-label fw-semibold">Notes</label>
+              <textarea name="notes" class="form-control" rows="3">{{ bill.notes or '' }}</textarea>
+            </div>
+          </div>
+
+          <div class="mt-4 d-flex gap-2">
+            <button type="submit" class="btn btn-primary">
+              <i class="bi bi-save me-1"></i>Save Changes
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Allocations panel -->
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header bg-white fw-bold">
+        <i class="bi bi-link-45deg me-1 text-primary"></i>Payment Allocations
+      </div>
+      <div class="card-body p-0">
+        {% if bill.allocations %}
+        <table class="table table-sm table-hover mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Payment #</th>
+              <th>Date</th>
+              <th class="text-end">Amount (₹)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for alloc in bill.allocations %}
+            <tr onclick="window.location='/vendor-payments/{{ alloc.vendor_payment_id }}'" style="cursor:pointer">
+              <td>#{{ alloc.vendor_payment_id }}</td>
+              <td>{{ alloc.vendor_payment.payment_date.strftime("%d %b %Y") }}</td>
+              <td class="text-end">{{ "{:,.0f}".format(alloc.allocated_amount) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="text-center text-muted py-4">
+          No payments allocated yet.
+          <a href="/vendor-payments/add">Make a payment</a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Delete -->
+    <div class="card border-0 shadow-sm border-danger">
+      <div class="card-body">
+        <h6 class="text-danger fw-bold mb-2"><i class="bi bi-trash me-1"></i>Delete Bill</h6>
+        {% if bill.allocations %}
+        <p class="text-muted small mb-0">Cannot delete — this bill has payment allocations linked to it.</p>
+        {% else %}
+        <p class="text-muted small mb-2">This action cannot be undone.</p>
+        <form method="post" action="/bills/{{ bill.id }}/delete"
+              onsubmit="return confirm('Delete this bill permanently?')">
+          <button type="submit" class="btn btn-sm btn-danger">
+            <i class="bi bi-trash me-1"></i>Delete Bill
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

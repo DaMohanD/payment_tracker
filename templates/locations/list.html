@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Locations — Payment Tracker{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="mb-0"><i class="bi bi-geo-alt me-2"></i>Locations</h2>
+  <a href="/locations/add" class="btn btn-primary">
+    <i class="bi bi-plus-circle me-1"></i>Add Location
+  </a>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-0">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Code</th>
+          <th>Payments</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for loc in locations %}
+        <tr>
+          <td class="text-muted">{{ loc.id }}</td>
+          <td class="fw-semibold">{{ loc.name }}</td>
+          <td><span class="badge bg-secondary">{{ loc.code }}</span></td>
+          <td>{{ loc.payments | length }}</td>
+          <td class="text-end">
+            <form method="post" action="/locations/{{ loc.id }}/delete"
+                  onsubmit="return confirm('Delete {{ loc.name }}?')">
+              <button type="submit" class="btn btn-sm btn-outline-danger">
+                <i class="bi bi-trash"></i>
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" class="text-center text-muted py-4">
+            No locations yet. <a href="/locations/add">Add one!</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

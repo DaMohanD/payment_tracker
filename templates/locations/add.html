@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Add Location — Payment Tracker{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-bold">
+        <i class="bi bi-geo-alt me-1 text-primary"></i>Add Location
+      </div>
+      <div class="card-body">
+        <form method="post" action="/locations/add">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Name <span class="text-danger">*</span></label>
+            <input type="text" name="name" class="form-control" required
+                   placeholder="e.g. Delhi" autofocus>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Code <span class="text-danger">*</span></label>
+            <input type="text" name="code" class="form-control" required
+                   placeholder="e.g. DEL" maxlength="10"
+                   style="text-transform:uppercase">
+            <div class="form-text">Short identifier (up to 10 characters)</div>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">
+              <i class="bi bi-check-lg me-1"></i>Save Location
+            </button>
+            <a href="/locations/" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

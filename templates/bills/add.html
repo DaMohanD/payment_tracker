@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Add Bill — Payment Tracker{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="mb-0"><i class="bi bi-plus-circle me-2"></i>Add Bill</h2>
+  <a href="/bills/" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Back to Bills
+  </a>
+</div>
+
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <form method="post" action="/bills/add">
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Payment Type <span class="text-danger">*</span></label>
+              <select name="payment_type" class="form-select" required>
+                <option value="">— Select Type —</option>
+                {% for pt in payment_types %}
+                <option value="{{ pt.value }}">{{ pt.value.replace("_", " ") }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Location <span class="text-danger">*</span></label>
+              <select name="location_id" class="form-select" required>
+                <option value="">— Select Location —</option>
+                {% for loc in locations %}
+                <option value="{{ loc.id }}">{{ loc.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Vendor</label>
+              <select name="vendor_id" class="form-select">
+                <option value="">— None / Petty Cash —</option>
+                {% for v in vendors %}
+                <option value="{{ v.id }}">{{ v.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Payee Name</label>
+              <input type="text" name="payee_name" class="form-control"
+                     placeholder="For non-vendor payments">
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Invoice Number</label>
+              <input type="text" name="invoice_number" class="form-control"
+                     placeholder="e.g. INV-2024-001">
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Due Date</label>
+              <input type="date" name="due_date" class="form-control">
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Amount (₹) <span class="text-danger">*</span></label>
+              <input type="number" name="amount" class="form-control" step="0.01" min="0.01" required>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label fw-semibold">Description</label>
+              <input type="text" name="description" class="form-control"
+                     placeholder="Brief description of the bill">
+            </div>
+
+            <div class="col-12">
+              <label class="form-label fw-semibold">Notes</label>
+              <textarea name="notes" class="form-control" rows="3"></textarea>
+            </div>
+          </div>
+
+          <div class="mt-4 d-flex gap-2">
+            <button type="submit" class="btn btn-primary">
+              <i class="bi bi-save me-1"></i>Save Bill
+            </button>
+            <a href="/bills/" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
