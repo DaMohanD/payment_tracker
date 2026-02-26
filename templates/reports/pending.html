@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% block title %}Pending Invoices — Payment Tracker{% endblock %}
+
+{% macro bill_table(bills, show_type, show_vendor, show_location) %}
+<div class="table-responsive">
+  <table class="table table-sm table-hover mb-0">
+    <thead class="table-light">
+      <tr>
+        <th>#</th>
+        <th>Invoice #</th>
+        <th>Description</th>
+        {% if show_type %}<th>Type</th>{% endif %}
+        {% if show_vendor %}<th>Vendor / Payee</th>{% endif %}
+        {% if show_location %}<th>Location</th>{% endif %}
+        <th>Due Date</th>
+        <th class="text-end">Amount (₹)</th>
+        <th class="text-end">Paid (₹)</th>
+        <th class="text-end">Remaining (₹)</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in bills %}
+      <tr onclick="window.location='/bills/{{ item.bill.id }}'" style="cursor:pointer"
+          class="{{ 'table-danger bg-opacity-25' if item.overdue else '' }}">
+        <td class="text-muted">{{ item.bill.id }}</td>
+        <td>{{ item.bill.invoice_number or '—' }}</td>
+        <td class="text-truncate" style="max-width:200px" title="{{ item.bill.description or '' }}">
+          {{ item.bill.description or '—' }}
+        </td>
+        {% if show_type %}
+        <td>
+          <span class="badge type-badge-{{ item.bill.payment_type.value }}">
+            {{ item.bill.payment_type.value.replace("_", " ") }}
+          </span>
+        </td>
+        {% endif %}
+        {% if show_vendor %}
+        <td>{{ item.bill.vendor.name if item.bill.vendor else (item.bill.payee_name or '—') }}</td>
+        {% endif %}
+        {% if show_location %}
+        <td>{{ item.bill.location.name }}</td>
+        {% endif %}
+        <td class="{{ 'text-danger fw-semibold' if item.overdue else '' }}">
+          {% if item.bill.due_date %}
+            {{ item.bill.due_date.strftime("%d %b %Y") }}
+            {% if item.overdue %}<i class="bi bi-exclamation-circle ms-1" title="Overdue"></i>{% endif %}
+          {% else %}—{% endif %}
+        </td>
+        <td class="text-end">{{ "{:,.0f}".format(item.bill.amount) }}</td>
+        <td class="text-end text-success">{{ "{:,.0f}".format(item.paid) }}</td>
+        <td class="text-end fw-semibold text-danger">{{ "{:,.0f}".format(item.remaining) }}</td>
+        <td>
+          {% if item.bill.status.value == "PARTIAL" %}
+            <span class="badge bg-warning text-dark">PARTIAL</span>
+          {% else %}
+            <span class="badge bg-secondary">PENDING</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot class="table-light fw-semibold">
+      <tr>
+        <td colspan="{% if show_type and show_vendor and show_location %}7{% elif (show_type and show_vendor) or (show_type and show_location) or (show_vendor and show_location) %}6{% elif show_type or show_vendor or show_location %}5{% else %}4{% endif %}"
+            class="text-end text-muted small text-uppercase">Subtotal</td>
+        <td class="text-end">{{ "{:,.0f}".format(bills | sum(attribute="bill.amount")) }}</td>
+        <td class="text-end text-success">{{ "{:,.0f}".format(bills | sum(attribute="paid")) }}</td>
+        <td class="text-end text-danger">{{ "{:,.0f}".format(bills | sum(attribute="remaining")) }}</td>
+        <td></td>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+{% endmacro %}
+
+{% macro group_accordion(groups, accordion_id, show_type, show_vendor, show_location) %}
+{% if groups %}
+<div class="accordion" id="{{ accordion_id }}">
+  {% for group in groups %}
+  <div class="accordion-item border-0 shadow-sm mb-2 rounded">
+    <h2 class="accordion-header" id="hd-{{ accordion_id }}-{{ loop.index }}">
+      <button class="accordion-button collapsed rounded" type="button"
+              data-bs-toggle="collapse"
+              data-bs-target="#cl-{{ accordion_id }}-{{ loop.index }}"
+              aria-expanded="false">
+        <div class="d-flex align-items-center w-100 me-3 gap-3 flex-wrap">
+          <!-- Name / Label -->
+          <div class="fw-semibold" style="min-width:160px">
+            {% if show_vendor == false %}
+              {# vendor/payee is the grouping dimension #}
+              <i class="bi bi-building me-1 text-secondary"></i>{{ group.name }}
+            {% elif show_location == false %}
+              {# location is the grouping dimension #}
+              <i class="bi bi-geo-alt me-1 text-primary"></i>{{ group.name }}
+            {% else %}
+              {# type is the grouping dimension #}
+              <span class="badge type-badge-{{ group.key }}">{{ group.label }}</span>
+            {% endif %}
+          </div>
+          <!-- Bill count -->
+          <span class="badge bg-light text-dark border">
+            {{ group.count }} bill{{ "s" if group.count != 1 }}
+          </span>
+          <!-- Progress bar + amounts -->
+          <div class="d-flex align-items-center gap-2 ms-auto">
+            {% set pct = ((group.total - group.pending) / group.total * 100) | round(0) if group.total > 0 else 0 %}
+            <div class="progress" style="width:80px;height:8px" title="{{ pct }}% paid">
+              <div class="progress-bar bg-success" style="width:{{ pct }}%"></div>
+            </div>
+            <span class="small text-muted">₹{{ "{:,.0f}".format(group.total - group.pending) }} paid</span>
+            <span class="fw-bold text-danger">₹{{ "{:,.0f}".format(group.pending) }} pending</span>
+          </div>
+        </div>
+      </button>
+    </h2>
+    <div id="cl-{{ accordion_id }}-{{ loop.index }}"
+         class="accordion-collapse collapse"
+         aria-labelledby="hd-{{ accordion_id }}-{{ loop.index }}">
+      <div class="accordion-body p-0">
+        {{ bill_table(group.bills, show_type, show_vendor, show_location) }}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="text-center text-muted py-5">
+  <i class="bi bi-check-circle fs-1 text-success d-block mb-2"></i>
+  No pending invoices!
+</div>
+{% endif %}
+{% endmacro %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="mb-0"><i class="bi bi-hourglass-split me-2 text-danger"></i>Pending Invoices</h2>
+  <div class="d-flex gap-2">
+    <a href="/bills/?status=PENDING" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-funnel me-1"></i>View in Bills
+    </a>
+    <a href="/bills/add" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-file-earmark-plus me-1"></i>Add Bill
+    </a>
+    <a href="/vendor-payments/add" class="btn btn-primary btn-sm">
+      <i class="bi bi-cash-coin me-1"></i>Make Payment
+    </a>
+  </div>
+</div>
+
+<!-- Summary cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm bg-danger text-white h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="small text-white-50 text-uppercase fw-bold">Total Pending</div>
+            <div class="fs-3 fw-bold">₹{{ "{:,.2f}".format(total_pending) }}</div>
+          </div>
+          <i class="bi bi-hourglass-split fs-1 opacity-50"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm bg-warning text-dark h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="small opacity-75 text-uppercase fw-bold">Overdue</div>
+            <div class="fs-3 fw-bold">{{ overdue_count }}</div>
+            <div class="small opacity-75">bills past due date</div>
+          </div>
+          <i class="bi bi-exclamation-triangle fs-1 opacity-50"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm bg-secondary text-white h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="small text-white-50 text-uppercase fw-bold">Open Bills</div>
+            <div class="fs-3 fw-bold">{{ bill_count }}</div>
+            <div class="small text-white-50">pending or partial</div>
+          </div>
+          <i class="bi bi-file-earmark-text fs-1 opacity-50"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tabs -->
+<ul class="nav nav-tabs mb-3" id="pendingTabs" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button class="nav-link active" id="tab-type" data-bs-toggle="tab" data-bs-target="#pane-type"
+            type="button" role="tab">
+      <i class="bi bi-tags me-1"></i>By Type
+      <span class="badge bg-secondary ms-1">{{ by_type | length }}</span>
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" id="tab-vendor" data-bs-toggle="tab" data-bs-target="#pane-vendor"
+            type="button" role="tab">
+      <i class="bi bi-building me-1"></i>By Vendor / Payee
+      <span class="badge bg-secondary ms-1">{{ by_vendor | length }}</span>
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" id="tab-location" data-bs-toggle="tab" data-bs-target="#pane-location"
+            type="button" role="tab">
+      <i class="bi bi-geo-alt me-1"></i>By Location
+      <span class="badge bg-secondary ms-1">{{ by_location | length }}</span>
+    </button>
+  </li>
+</ul>
+
+<div class="tab-content">
+  <!-- By Type -->
+  <div class="tab-pane fade show active" id="pane-type" role="tabpanel">
+    {{ group_accordion(by_type, "acc-type", true, true, true) }}
+  </div>
+
+  <!-- By Vendor / Payee -->
+  <div class="tab-pane fade" id="pane-vendor" role="tabpanel">
+    {{ group_accordion(by_vendor, "acc-vendor", true, false, true) }}
+  </div>
+
+  <!-- By Location -->
+  <div class="tab-pane fade" id="pane-location" role="tabpanel">
+    {{ group_accordion(by_location, "acc-location", true, true, false) }}
+  </div>
+</div>
+{% endblock %}

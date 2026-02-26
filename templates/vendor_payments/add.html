@@ -29,12 +29,15 @@
 
           <div class="col-12">
             <label class="form-label fw-semibold">Vendor</label>
-            <select name="vendor_id" id="vendorSelect" class="form-select">
-              <option value="">— No Vendor (Petty Cash / Statutory) —</option>
-              {% for v in vendors %}
-              <option value="{{ v.id }}">{{ v.name }}</option>
-              {% endfor %}
-            </select>
+            <div class="combo-search">
+              <input type="text" class="form-control" placeholder="Type to filter" autocomplete="off">
+              <select name="vendor_id" id="vendorSelect" class="form-select">
+                <option value="">— No Vendor (Petty Cash / Statutory) —</option>
+                {% for v in vendors %}
+                <option value="{{ v.id }}">{{ v.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
           </div>
 
           <div class="col-12">

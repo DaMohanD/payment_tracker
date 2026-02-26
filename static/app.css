@@ -66,3 +66,91 @@ body {
   font-size: 0.9rem;
   padding: 0.6rem 1rem;
 }
+
+/* ── Combo-search: single-field searchable select ─────────────────── */
+.combo-search {
+  position: relative;
+}
+
+/* Wrapper injected by JS: holds the visible input + chevron icon */
+.combo-field {
+  position: relative;
+}
+.combo-field input {
+  padding-right: 2.25rem;
+  cursor: default;
+}
+.combo-field input:focus {
+  cursor: text;
+}
+.combo-chevron {
+  position: absolute;
+  right: 0.7rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: #6c757d;
+  font-size: 0.75rem;
+  transition: transform 0.15s ease;
+}
+.combo-field.combo-open .combo-chevron {
+  transform: translateY(-50%) rotate(180deg);
+}
+
+/* Floating options list */
+.combo-list {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  right: 0;
+  z-index: 300;
+  background: #fff;
+  border: 1px solid #86b7fe;
+  border-radius: 0.375rem;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .13);
+  list-style: none;
+  margin: 0;
+  padding: 0.3rem 0;
+  max-height: 224px;
+  overflow-y: auto;
+  display: none;
+}
+.combo-list.open {
+  display: block;
+}
+.combo-list li {
+  padding: 0.42rem 0.85rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  border-radius: 0;
+}
+.combo-list li:hover,
+.combo-list li.active {
+  background-color: #e8f0fe;
+  color: #0d6efd;
+}
+.combo-list li.combo-empty {
+  color: #adb5bd;
+  font-style: italic;
+  cursor: default;
+}
+.combo-list li.combo-empty:hover {
+  background: none;
+  color: #adb5bd;
+}
+
+/* The underlying <select> is invisible but present for form submission */
+.combo-search > select {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
