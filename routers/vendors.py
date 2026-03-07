@@ -43,7 +43,7 @@ def add_vendor(
 
 
 @router.post("/{vendor_id}/delete")
-def delete_vendor(vendor_id: int, db: Session = Depends(get_db)):
+def delete_vendor(vendor_id: int, db: Session = Depends(get_db)) -> RedirectResponse:
     vendor = db.query(Vendor).filter(Vendor.id == vendor_id).first()
     if vendor:
         db.delete(vendor)

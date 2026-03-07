@@ -1,9 +1,7 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import (
-    Column, DateTime, Enum, Float, ForeignKey, Integer, String, Text
-)
+from sqlalchemy import Column, DateTime, Enum, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from database import Base
@@ -57,6 +55,7 @@ class Vendor(Base):
 
 class Bill(Base):
     """An invoice/bill received — one per location per invoice."""
+
     __tablename__ = "bills"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -84,6 +83,7 @@ class Bill(Base):
 
 class VendorPayment(Base):
     """Actual money paid out — can cover multiple bills across locations."""
+
     __tablename__ = "vendor_payments"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -100,12 +100,15 @@ class VendorPayment(Base):
 
     vendor = relationship("Vendor", back_populates="vendor_payments")
     allocations = relationship(
-        "PaymentAllocation", back_populates="vendor_payment", cascade="all, delete-orphan"
+        "PaymentAllocation",
+        back_populates="vendor_payment",
+        cascade="all, delete-orphan",
     )
 
 
 class PaymentAllocation(Base):
     """Setoff linking a VendorPayment to a specific Bill."""
+
     __tablename__ = "payment_allocations"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -124,10 +127,12 @@ class PaymentAllocation(Base):
 def recompute_bill_status(bill, db):
     """Recalculate and persist bill status from sum of allocations."""
     from sqlalchemy import func
+
     total_paid = (
         db.query(func.sum(PaymentAllocation.allocated_amount))
         .filter(PaymentAllocation.bill_id == bill.id)
-        .scalar() or 0.0
+        .scalar()
+        or 0.0
     )
     if total_paid <= 0:
         bill.status = PaymentStatus.PENDING

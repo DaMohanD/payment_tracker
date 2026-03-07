@@ -47,7 +47,9 @@ def pending_report(request: Request, db: Session = Depends(get_db)):
         if remaining < 0.01:
             continue  # fully covered despite status lag
         overdue = bool(b.due_date and b.due_date.date() < today)
-        bill_items.append({"bill": b, "paid": paid, "remaining": remaining, "overdue": overdue})
+        bill_items.append(
+            {"bill": b, "paid": paid, "remaining": remaining, "overdue": overdue}
+        )
 
     # Summary totals
     total_pending = sum(item["remaining"] for item in bill_items)

@@ -3,11 +3,22 @@
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
-  <h2 class="mb-0"><i class="bi bi-plus-circle me-2"></i>Add Bill</h2>
+  <h2 class="mb-0">
+    <i class="bi bi-plus-circle me-2"></i>
+    {% if clone_from %}Clone of Bill #{{ clone_from }}{% else %}Add Bill{% endif %}
+  </h2>
   <a href="/bills/" class="btn btn-outline-secondary btn-sm">
     <i class="bi bi-arrow-left me-1"></i>Back to Bills
   </a>
 </div>
+
+{% if error == "invalid_clone" %}
+<div class="alert alert-warning alert-dismissible fade show" role="alert">
+  <i class="bi bi-exclamation-triangle me-2"></i>
+  The bill you tried to clone could not be found.
+  <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
 
 <div class="row justify-content-center">
   <div class="col-lg-8">
@@ -23,7 +34,7 @@
                 <select name="payment_type" class="form-select" required>
                   <option value="">— Select Type —</option>
                   {% for pt in payment_types %}
-                  <option value="{{ pt.value }}">{{ pt.value.replace("_", " ") }}</option>
+                  <option value="{{ pt.value }}" {% if prefill.payment_type == pt.value %}selected{% endif %}>{{ pt.value.replace("_", " ") }}</option>
                   {% endfor %}
                 </select>
               </div>
@@ -36,7 +47,7 @@
                 <select name="location_id" class="form-select" required>
                   <option value="">— Select Location —</option>
                   {% for loc in locations %}
-                  <option value="{{ loc.id }}">{{ loc.name }}</option>
+                  <option value="{{ loc.id }}" {% if prefill.location_id == loc.id %}selected{% endif %}>{{ loc.name }}</option>
                   {% endfor %}
                 </select>
               </div>
@@ -49,7 +60,7 @@
                 <select name="vendor_id" class="form-select">
                   <option value="">— None / Petty Cash —</option>
                   {% for v in vendors %}
-                  <option value="{{ v.id }}">{{ v.name }}</option>
+                  <option value="{{ v.id }}" {% if prefill.vendor_id == v.id %}selected{% endif %}>{{ v.name }}</option>
                   {% endfor %}
                 </select>
               </div>
@@ -58,34 +69,39 @@
             <div class="col-md-6">
               <label class="form-label fw-semibold">Payee Name</label>
               <input type="text" name="payee_name" class="form-control"
-                     placeholder="For non-vendor payments">
+                     placeholder="For non-vendor payments"
+                     value="{{ prefill.payee_name if prefill else '' }}">
             </div>
 
             <div class="col-md-6">
               <label class="form-label fw-semibold">Invoice Number</label>
               <input type="text" name="invoice_number" class="form-control"
-                     placeholder="e.g. INV-2024-001">
+                     placeholder="e.g. INV-2024-001"
+                     value="{{ prefill.invoice_number if prefill else '' }}">
             </div>
 
             <div class="col-md-6">
               <label class="form-label fw-semibold">Due Date</label>
-              <input type="date" name="due_date" class="form-control">
+              <input type="date" name="due_date" class="form-control"
+                     value="{{ prefill.due_date if prefill else '' }}">
             </div>
 
             <div class="col-md-6">
-              <label class="form-label fw-semibold">Amount (₹) <span class="text-danger">*</span></label>
-              <input type="number" name="amount" class="form-control" step="0.01" min="0.01" required>
+              <label class="form-label fw-semibold">Amount (&#8377;) <span class="text-danger">*</span></label>
+              <input type="number" name="amount" class="form-control" step="0.01" min="0.01" required
+                     value="{{ prefill.amount if prefill else '' }}">
             </div>
 
             <div class="col-12">
               <label class="form-label fw-semibold">Description</label>
               <input type="text" name="description" class="form-control"
-                     placeholder="Brief description of the bill">
+                     placeholder="Brief description of the bill"
+                     value="{{ prefill.description if prefill else '' }}">
             </div>
 
             <div class="col-12">
               <label class="form-label fw-semibold">Notes</label>
-              <textarea name="notes" class="form-control" rows="3"></textarea>
+              <textarea name="notes" class="form-control" rows="3">{{ prefill.notes if prefill else '' }}</textarea>
             </div>
           </div>
 

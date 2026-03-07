@@ -1,8 +1,10 @@
+import csv
+import io
 from datetime import date, datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -18,7 +20,7 @@ templates = Jinja2Templates(directory="templates")
 def list_bills(
     request: Request,
     db: Session = Depends(get_db),
-    location_id: Optional[int] = None,
+    location_id: Optional[str] = None,
     payment_type: Optional[str] = None,
     status: Optional[str] = None,
     date_from: Optional[str] = None,
@@ -26,8 +28,9 @@ def list_bills(
 ):
     query = db.query(Bill)
 
-    if location_id:
-        query = query.filter(Bill.location_id == location_id)
+    location_id_int = int(location_id) if location_id else None
+    if location_id_int:
+        query = query.filter(Bill.location_id == location_id_int)
     if payment_type:
         query = query.filter(Bill.payment_type == payment_type)
     if status:
@@ -72,7 +75,7 @@ def list_bills(
             "statuses": list(PaymentStatus),
             "today": date.today(),
             "filters": {
-                "location_id": location_id,
+                "location_id": location_id_int,
                 "payment_type": payment_type,
                 "status": status,
                 "date_from": date_from,
@@ -82,10 +85,111 @@ def list_bills(
     )
 
 
+@router.get("/export")
+def export_bills(
+    db: Session = Depends(get_db),
+    location_id: Optional[str] = None,
+    payment_type: Optional[str] = None,
+    status: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+):
+    query = db.query(Bill)
+
+    location_id_int = int(location_id) if location_id else None
+    if location_id_int:
+        query = query.filter(Bill.location_id == location_id_int)
+    if payment_type:
+        query = query.filter(Bill.payment_type == payment_type)
+    if status:
+        query = query.filter(Bill.status == status)
+    if date_from:
+        try:
+            query = query.filter(Bill.due_date >= datetime.fromisoformat(date_from))
+        except ValueError:
+            pass
+    if date_to:
+        try:
+            query = query.filter(Bill.due_date <= datetime.fromisoformat(date_to))
+        except ValueError:
+            pass
+
+    bills = query.order_by(Bill.created_at.desc()).all()
+    bill_ids = [b.id for b in bills]
+
+    paid_by_bill: dict = {}
+    if bill_ids:
+        paid_sums = (
+            db.query(
+                PaymentAllocation.bill_id,
+                func.sum(PaymentAllocation.allocated_amount).label("paid"),
+            )
+            .filter(PaymentAllocation.bill_id.in_(bill_ids))
+            .group_by(PaymentAllocation.bill_id)
+            .all()
+        )
+        paid_by_bill = {row.bill_id: row.paid for row in paid_sums}
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "ID", "Type", "Invoice Number", "Description", "Payee / Vendor",
+        "Location", "Amount (INR)", "Paid (INR)", "Balance (INR)", "Status", "Due Date",
+    ])
+    for b in bills:
+        paid = paid_by_bill.get(b.id, 0)
+        writer.writerow([
+            b.id,
+            b.payment_type.value.replace("_", " "),
+            b.invoice_number or "",
+            b.description or "",
+            b.vendor.name if b.vendor else (b.payee_name or ""),
+            b.location.name,
+            round(b.amount, 2),
+            round(paid, 2),
+            round(b.amount - paid, 2),
+            b.status.value,
+            b.due_date.strftime("%d-%m-%Y") if b.due_date else "",
+        ])
+
+    output.seek(0)
+    filename = f"bills_export_{date.today().isoformat()}.csv"
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 @router.get("/add")
-def add_bill_form(request: Request, db: Session = Depends(get_db)):
+def add_bill_form(
+    request: Request,
+    db: Session = Depends(get_db),
+    clone_from: Optional[int] = None,
+    error: Optional[str] = None,
+):
     locations = db.query(Location).order_by(Location.name).all()
     vendors = db.query(Vendor).order_by(Vendor.name).all()
+
+    prefill = {}
+    if clone_from is not None:
+        source = db.query(Bill).filter(Bill.id == clone_from).first()
+        if not source:
+            return RedirectResponse(
+                url="/bills/add?error=invalid_clone", status_code=303
+            )
+        prefill = {
+            "payment_type": source.payment_type.value,
+            "location_id": source.location_id,
+            "vendor_id": source.vendor_id or "",
+            "payee_name": source.payee_name or "",
+            "invoice_number": "",
+            "due_date": source.due_date.strftime("%Y-%m-%d") if source.due_date else "",
+            "amount": source.amount,
+            "description": source.description or "",
+            "notes": source.notes or "",
+        }
+
     return templates.TemplateResponse(
         "bills/add.html",
         {
@@ -93,6 +197,9 @@ def add_bill_form(request: Request, db: Session = Depends(get_db)):
             "locations": locations,
             "vendors": vendors,
             "payment_types": list(PaymentType),
+            "prefill": prefill,
+            "clone_from": clone_from,
+            "error": error,
         },
     )
 
@@ -150,7 +257,8 @@ def bill_detail(
     paid_amount = (
         db.query(func.sum(PaymentAllocation.allocated_amount))
         .filter(PaymentAllocation.bill_id == bill_id)
-        .scalar() or 0.0
+        .scalar()
+        or 0.0
     )
 
     return templates.TemplateResponse(

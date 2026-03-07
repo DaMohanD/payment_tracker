@@ -90,7 +90,7 @@
       </div>
       <div class="card-body p-0">
         <div id="noBillsMsg" class="text-center text-muted py-4" style="display:none">
-          No open bills for this vendor.
+          No open bills found.
         </div>
         <table class="table table-sm mb-0" id="billsTable">
           <thead class="table-light">
@@ -145,9 +145,13 @@ function fmt(n) {
 
 function renderBills(vendorIdStr) {
   const vendorId = vendorIdStr ? parseInt(vendorIdStr) : null;
+  const payeeName = document.querySelector('input[name="payee_name"]').value.trim().toLowerCase();
   let filtered;
   if (vendorId === null) {
     filtered = ALL_BILLS.filter(b => b.vendor_id === null);
+    if (payeeName) {
+      filtered = filtered.filter(b => b.payee_name.toLowerCase().includes(payeeName));
+    }
   } else {
     filtered = ALL_BILLS.filter(b => b.vendor_id === vendorId);
   }
@@ -245,6 +249,14 @@ document.getElementById('selectAll').addEventListener('change', function() {
 document.getElementById('vendorSelect').addEventListener('change', function() {
   document.getElementById('selectAll').checked = false;
   renderBills(this.value);
+});
+
+// Payee name change — re-filter bills (only relevant when no vendor selected)
+document.querySelector('input[name="payee_name"]').addEventListener('input', function() {
+  if (!document.getElementById('vendorSelect').value) {
+    document.getElementById('selectAll').checked = false;
+    renderBills('');
+  }
 });
 
 // Total amount change

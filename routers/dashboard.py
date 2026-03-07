@@ -1,4 +1,4 @@
-from datetime import datetime, date
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.templating import Jinja2Templates
@@ -6,7 +6,14 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Bill, Location, PaymentAllocation, PaymentStatus, PaymentType, VendorPayment
+from models import (
+    Bill,
+    Location,
+    PaymentAllocation,
+    PaymentStatus,
+    PaymentType,
+    VendorPayment,
+)
 
 router = APIRouter()
 templates = Jinja2Templates(directory="templates")
@@ -17,9 +24,7 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
     today = date.today()
 
     # -- Total Pending: sum of (bill.amount - allocated) for non-PAID bills --
-    non_paid_bills = (
-        db.query(Bill).filter(Bill.status != PaymentStatus.PAID).all()
-    )
+    non_paid_bills = db.query(Bill).filter(Bill.status != PaymentStatus.PAID).all()
     non_paid_ids = [b.id for b in non_paid_bills]
 
     paid_map = {}
@@ -35,9 +40,7 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
         )
         paid_map = {r.bill_id: r.paid for r in rows}
 
-    total_pending = sum(
-        b.amount - paid_map.get(b.id, 0.0) for b in non_paid_bills
-    )
+    total_pending = sum(b.amount - paid_map.get(b.id, 0.0) for b in non_paid_bills)
 
     # -- Paid This Month: sum of VendorPayment.total_amount this month --
     now = datetime.utcnow()
@@ -46,7 +49,8 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
         .filter(
             func.strftime("%Y-%m", VendorPayment.payment_date) == now.strftime("%Y-%m")
         )
-        .scalar() or 0.0
+        .scalar()
+        or 0.0
     )
 
     # -- Overdue Bills --
@@ -56,7 +60,8 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
             Bill.due_date < datetime.combine(today, datetime.min.time()),
             Bill.status != PaymentStatus.PAID,
         )
-        .scalar() or 0
+        .scalar()
+        or 0
     )
 
     # -- By Location --
@@ -84,22 +89,18 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
     loc_paid_map = {r.location_id: (r.paid or 0.0) for r in loc_paid_rows}
 
     # Attach location_id to results by re-querying with id
-    location_rows = (
-        db.query(Location.id, Location.name)
-        .order_by(Location.name)
-        .all()
-    )
+    location_rows = db.query(Location.id, Location.name).order_by(Location.name).all()
     location_stats = []
     for loc in location_rows:
-        bill_data = next(
-            (s for s in location_bill_stats if s.name == loc.name), None
+        bill_data = next((s for s in location_bill_stats if s.name == loc.name), None)
+        location_stats.append(
+            {
+                "name": loc.name,
+                "count": bill_data.count if bill_data else 0,
+                "total": bill_data.total or 0.0 if bill_data else 0.0,
+                "paid": loc_paid_map.get(loc.id, 0.0),
+            }
         )
-        location_stats.append({
-            "name": loc.name,
-            "count": bill_data.count if bill_data else 0,
-            "total": bill_data.total or 0.0 if bill_data else 0.0,
-            "paid": loc_paid_map.get(loc.id, 0.0),
-        })
 
     # -- By Payment Type --
     type_stats = (

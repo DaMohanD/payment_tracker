@@ -8,8 +8,13 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import (
-    Bill, PaymentAllocation, PaymentMode, PaymentStatus, Vendor,
-    VendorPayment, recompute_bill_status
+    Bill,
+    PaymentAllocation,
+    PaymentMode,
+    PaymentStatus,
+    Vendor,
+    VendorPayment,
+    recompute_bill_status,
 )
 
 router = APIRouter()
@@ -18,11 +23,7 @@ templates = Jinja2Templates(directory="templates")
 
 @router.get("/")
 def list_vendor_payments(request: Request, db: Session = Depends(get_db)):
-    payments = (
-        db.query(VendorPayment)
-        .order_by(VendorPayment.payment_date.desc())
-        .all()
-    )
+    payments = db.query(VendorPayment).order_by(VendorPayment.payment_date.desc()).all()
     return templates.TemplateResponse(
         "vendor_payments/list.html",
         {"request": request, "payments": payments},
