@@ -10,3 +10,6 @@ wheels/
 .venv
 payments.db
 payments.db.bak
+docs/plans/2026-02-27-clone-bill.md
+claude_session.md
+.DS_Store
