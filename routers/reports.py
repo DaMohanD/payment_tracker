@@ -64,6 +64,7 @@ def pending_report(request: Request, db: Session = Depends(get_db)):
             type_groups[t] = {
                 "key": t,
                 "label": t.replace("_", " ").title(),
+                "name": t.replace("_", " ").title(),
                 "count": 0,
                 "total": 0.0,
                 "pending": 0.0,

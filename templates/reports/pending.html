@@ -74,11 +74,43 @@
 </div>
 {% endmacro %}
 
+{% macro sort_bar(accordion_id) %}
+<div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+  <span class="small text-muted fw-semibold">Sort:</span>
+  <div class="btn-group btn-group-sm" role="group">
+    <button type="button" class="btn btn-outline-secondary sort-btn active"
+            data-target="{{ accordion_id }}" data-field="pending" data-dir="desc">
+      <i class="bi bi-sort-numeric-down-alt me-1"></i>Pending ↑
+    </button>
+    <button type="button" class="btn btn-outline-secondary sort-btn"
+            data-target="{{ accordion_id }}" data-field="pending" data-dir="asc">
+      Pending ↓
+    </button>
+    <button type="button" class="btn btn-outline-secondary sort-btn"
+            data-target="{{ accordion_id }}" data-field="name" data-dir="asc">
+      <i class="bi bi-sort-alpha-down me-1"></i>A→Z
+    </button>
+    <button type="button" class="btn btn-outline-secondary sort-btn"
+            data-target="{{ accordion_id }}" data-field="name" data-dir="desc">
+      Z→A
+    </button>
+    <button type="button" class="btn btn-outline-secondary sort-btn"
+            data-target="{{ accordion_id }}" data-field="count" data-dir="desc">
+      <i class="bi bi-sort-down me-1"></i>Count
+    </button>
+  </div>
+</div>
+{% endmacro %}
+
 {% macro group_accordion(groups, accordion_id, show_type, show_vendor, show_location) %}
 {% if groups %}
+{{ sort_bar(accordion_id) }}
 <div class="accordion" id="{{ accordion_id }}">
   {% for group in groups %}
-  <div class="accordion-item border-0 shadow-sm mb-2 rounded">
+  <div class="accordion-item border-0 shadow-sm mb-2 rounded"
+       data-sort-name="{{ group.name }}"
+       data-sort-pending="{{ group.pending }}"
+       data-sort-count="{{ group.count }}">
     <h2 class="accordion-header" id="hd-{{ accordion_id }}-{{ loop.index }}">
       <button class="accordion-button collapsed rounded" type="button"
               data-bs-toggle="collapse"
@@ -234,4 +266,37 @@
     {{ group_accordion(by_location, "acc-location", true, true, false) }}
   </div>
 </div>
+
+{% block scripts %}
+<script>
+  document.querySelectorAll('.sort-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+      const targetId = this.dataset.target;
+      const field = this.dataset.field;
+      const dir = this.dataset.dir;
+
+      // Update active state within this sort bar only
+      document.querySelectorAll(`.sort-btn[data-target="${targetId}"]`)
+              .forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+
+      const accordion = document.getElementById(targetId);
+      if (!accordion) return;
+
+      const items = Array.from(accordion.querySelectorAll(':scope > .accordion-item'));
+      items.sort((a, b) => {
+        const key = 'sort' + field.charAt(0).toUpperCase() + field.slice(1);
+        let va = a.dataset[key];
+        let vb = b.dataset[key];
+        if (field === 'pending' || field === 'count') {
+          va = parseFloat(va); vb = parseFloat(vb);
+          return dir === 'asc' ? va - vb : vb - va;
+        }
+        return dir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+      });
+      items.forEach(item => accordion.appendChild(item));
+    });
+  });
+</script>
+{% endblock %}
 {% endblock %}
