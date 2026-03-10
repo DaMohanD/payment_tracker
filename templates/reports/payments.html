@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% block title %}Payment Report — Payment Tracker{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="mb-0"><i class="bi bi-receipt me-2 text-primary"></i>Payment Report</h2>
+  <a id="export-btn" href="/reports/payments/export" class="btn btn-outline-success btn-sm">
+    <i class="bi bi-download me-1"></i>Export CSV
+  </a>
+</div>
+
+<!-- Filter bar -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <form method="get" action="/reports/payments" class="row g-2 align-items-end">
+      <div class="col-sm-3">
+        <label class="form-label small fw-semibold">Vendor</label>
+        <select name="vendor_id" class="form-select form-select-sm">
+          <option value="">All Vendors</option>
+          {% for v in vendors %}
+          <option value="{{ v.id }}" {% if filters.vendor_id == v.id %}selected{% endif %}>{{ v.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-2">
+        <label class="form-label small fw-semibold">Date From</label>
+        <input type="date" name="date_from" class="form-control form-control-sm" value="{{ filters.date_from }}">
+      </div>
+      <div class="col-sm-2">
+        <label class="form-label small fw-semibold">Date To</label>
+        <input type="date" name="date_to" class="form-control form-control-sm" value="{{ filters.date_to }}">
+      </div>
+      <div class="col-sm-1">
+        <button type="submit" class="btn btn-primary btn-sm w-100">Filter</button>
+      </div>
+      {% if filters.vendor_id or filters.date_from or filters.date_to %}
+      <div class="col-sm-1">
+        <a href="/reports/payments" class="btn btn-outline-secondary btn-sm w-100">Clear</a>
+      </div>
+      {% endif %}
+    </form>
+  </div>
+</div>
+
+<!-- Summary cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm bg-primary text-white">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="small text-white-50 text-uppercase fw-bold">Total Paid</div>
+            <div class="fs-3 fw-bold">₹{{ "{:,.2f}".format(grand_total) }}</div>
+          </div>
+          <i class="bi bi-cash-stack fs-1 opacity-50"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm bg-success text-white">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="small text-white-50 text-uppercase fw-bold">Payments</div>
+            <div class="fs-3 fw-bold">{{ payment_count }}</div>
+          </div>
+          <i class="bi bi-receipt fs-1 opacity-50"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm bg-secondary text-white">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="small text-white-50 text-uppercase fw-bold">Vendors / Payees</div>
+            <div class="fs-3 fw-bold">{{ vendor_count }}</div>
+          </div>
+          <i class="bi bi-building fs-1 opacity-50"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if by_vendor %}
+<div class="accordion" id="vendorAccordion">
+  {% for group in by_vendor %}
+  <div class="accordion-item border-0 shadow-sm mb-3 rounded">
+    <h2 class="accordion-header" id="hd-{{ loop.index }}">
+      <button class="accordion-button {% if loop.index > 1 %}collapsed{% endif %} rounded"
+              type="button" data-bs-toggle="collapse"
+              data-bs-target="#cl-{{ loop.index }}" aria-expanded="{{ 'true' if loop.index == 1 else 'false' }}">
+        <div class="d-flex align-items-center w-100 me-3 gap-3 flex-wrap">
+          <div class="fw-semibold" style="min-width:180px">
+            <i class="bi bi-building me-1 text-secondary"></i>{{ group.name }}
+          </div>
+          <span class="badge bg-light text-dark border">
+            {{ group.payment_count }} payment{{ "s" if group.payment_count != 1 }}
+          </span>
+          <span class="ms-auto fw-bold text-primary">₹{{ "{:,.0f}".format(group.total_paid) }}</span>
+        </div>
+      </button>
+    </h2>
+    <div id="cl-{{ loop.index }}" class="accordion-collapse collapse {% if loop.index == 1 %}show{% endif %}"
+         aria-labelledby="hd-{{ loop.index }}">
+      <div class="accordion-body p-0">
+
+        <!-- Payments for this vendor -->
+        {% for item in group.payments %}
+        {% set vp = item.payment %}
+        <div class="border-bottom">
+          <!-- Payment header row -->
+          <div class="d-flex align-items-center px-3 py-2 bg-light gap-3 flex-wrap"
+               role="button"
+               data-bs-toggle="collapse"
+               data-bs-target="#bills-{{ vp.id }}"
+               style="cursor:pointer">
+            <span class="fw-semibold text-primary" style="min-width:110px">
+              <i class="bi bi-calendar3 me-1"></i>{{ vp.payment_date.strftime("%d %b %Y") }}
+            </span>
+            <span class="badge bg-secondary">{{ vp.payment_mode.value.replace("_"," ") }}</span>
+            {% if vp.reference_number %}
+            <span class="small text-muted">Ref: {{ vp.reference_number }}</span>
+            {% endif %}
+            <span class="text-muted small">
+              {{ item.alloc_items | length }} bill{{ "s" if item.alloc_items | length != 1 }}
+            </span>
+            <span class="ms-auto fw-bold">₹{{ "{:,.0f}".format(vp.total_amount) }}</span>
+            <i class="bi bi-chevron-down text-muted"></i>
+          </div>
+
+          <!-- Bill allocations collapse -->
+          <div class="collapse show" id="bills-{{ vp.id }}">
+            {% if item.alloc_items %}
+            <div class="table-responsive">
+              <table class="table table-sm mb-0" style="font-size:0.875rem">
+                <thead class="table-light">
+                  <tr>
+                    <th class="ps-4">Bill #</th>
+                    <th>Type</th>
+                    <th>Description / Invoice</th>
+                    <th>Location</th>
+                    <th>Due Date</th>
+                    <th class="text-end">Bill Amount (₹)</th>
+                    <th class="text-end">Allocated (₹)</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for ai in item.alloc_items %}
+                  <tr onclick="window.location='/bills/{{ ai.bill.id }}'" style="cursor:pointer">
+                    <td class="ps-4 text-muted">#{{ ai.bill.id }}</td>
+                    <td>
+                      <span class="badge type-badge-{{ ai.bill.payment_type.value }}">
+                        {{ ai.bill.payment_type.value.replace("_"," ") }}
+                      </span>
+                    </td>
+                    <td>{{ ai.bill.description or ai.bill.invoice_number or "—" }}</td>
+                    <td>{{ ai.bill.location.name }}</td>
+                    <td>
+                      {% if ai.bill.due_date %}
+                        {{ ai.bill.due_date.strftime("%d %b %Y") }}
+                      {% else %}—{% endif %}
+                    </td>
+                    <td class="text-end">{{ "{:,.0f}".format(ai.bill.amount) }}</td>
+                    <td class="text-end fw-semibold text-success">{{ "{:,.0f}".format(ai.alloc.allocated_amount) }}</td>
+                    <td>
+                      {% if ai.bill.status.value == "PAID" %}
+                        <span class="badge bg-success">Paid</span>
+                      {% elif ai.bill.status.value == "PARTIAL" %}
+                        <span class="badge bg-warning text-dark">Partial</span>
+                      {% else %}
+                        <span class="badge bg-danger">Pending</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+                <tfoot class="table-light fw-semibold">
+                  <tr>
+                    <td colspan="6" class="text-end text-muted small text-uppercase ps-4">Total Allocated</td>
+                    <td class="text-end text-success">
+                      ₹{{ "{:,.0f}".format(item.alloc_items | sum(attribute="alloc.allocated_amount")) }}
+                    </td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            {% else %}
+            <div class="text-muted small px-4 py-2">No bill allocations for this payment.</div>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+
+        <!-- Vendor subtotal -->
+        <div class="d-flex justify-content-end px-3 py-2 fw-bold bg-light border-top">
+          <span class="text-muted small text-uppercase me-3">Vendor Total</span>
+          <span class="text-primary">₹{{ "{:,.0f}".format(group.total_paid) }}</span>
+        </div>
+
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Grand total -->
+<div class="card border-0 shadow-sm mt-3">
+  <div class="card-body d-flex justify-content-end align-items-center gap-4 py-2">
+    <span class="fw-bold text-uppercase text-muted">Grand Total</span>
+    <span class="fs-5 fw-bold text-primary">₹{{ "{:,.2f}".format(grand_total) }}</span>
+  </div>
+</div>
+
+{% else %}
+<div class="text-center text-muted py-5">
+  <i class="bi bi-receipt fs-1 d-block mb-2 opacity-50"></i>
+  No payments found{% if filters.date_from or filters.date_to or filters.vendor_id %} for the selected filters{% endif %}.
+</div>
+{% endif %}
+
+{% block scripts %}
+<script>
+  const exportBtn = document.getElementById('export-btn');
+  const filterForm = document.querySelector('form[action="/reports/payments"]');
+
+  function updateExportUrl() {
+    const params = new URLSearchParams();
+    ['vendor_id', 'date_from', 'date_to'].forEach(name => {
+      const el = filterForm.querySelector(`[name="${name}"]`);
+      if (el && el.value) params.set(name, el.value);
+    });
+    const qs = params.toString();
+    exportBtn.href = '/reports/payments/export' + (qs ? '?' + qs : '');
+  }
+
+  filterForm.addEventListener('change', updateExportUrl);
+  filterForm.addEventListener('input', updateExportUrl);
+  updateExportUrl();
+</script>
+{% endblock %}
+{% endblock %}

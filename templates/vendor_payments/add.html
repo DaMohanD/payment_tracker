@@ -185,7 +185,8 @@ function renderBills(vendorIdStr) {
       <td class="small">${b.location}</td>
       <td class="text-end small">${fmt(b.remaining)}</td>
       <td>
-        <input type="number" name="bill_ids" value="${b.id}" style="display:none">
+        <input type="number" name="bill_ids" value="${b.id}" style="display:none"
+               class="bill-id-input" data-bill-id="${b.id}" disabled>
         <input type="number" name="alloc_amounts" class="form-control form-control-sm alloc-input"
                data-bill-id="${b.id}" step="0.01" min="0" max="${b.remaining}"
                value="${b.remaining}" disabled>
@@ -199,7 +200,9 @@ function renderBills(vendorIdStr) {
     chk.addEventListener('change', function() {
       const billId = this.dataset.billId;
       const inp = document.querySelector(`.alloc-input[data-bill-id="${billId}"]`);
+      const hiddenId = document.querySelector(`.bill-id-input[data-bill-id="${billId}"]`);
       inp.disabled = !this.checked;
+      hiddenId.disabled = !this.checked;
       updateTotals();
     });
   });
@@ -240,7 +243,9 @@ document.getElementById('selectAll').addEventListener('change', function() {
     chk.checked = this.checked;
     const billId = chk.dataset.billId;
     const inp = document.querySelector(`.alloc-input[data-bill-id="${billId}"]`);
+    const hiddenId = document.querySelector(`.bill-id-input[data-bill-id="${billId}"]`);
     if (inp) inp.disabled = !this.checked;
+    if (hiddenId) hiddenId.disabled = !this.checked;
   });
   updateTotals();
 });

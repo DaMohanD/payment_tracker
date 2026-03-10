@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}Edit Allocations — Payment #{{ payment.id }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="mb-0"><i class="bi bi-pencil-square me-2"></i>Edit Allocations — Payment #{{ payment.id }}</h2>
+  <a href="/vendor-payments/{{ payment.id }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Back to Payment
+  </a>
+</div>
+
+{% if request.query_params.get('error') == 'over_allocated' %}
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+  <i class="bi bi-exclamation-triangle me-1"></i>
+  Total allocated exceeds payment amount of ₹{{ "{:,.2f}".format(payment.total_amount) }}.
+  <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+<!-- Payment summary (read-only) -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm bg-primary text-white">
+      <div class="card-body py-3">
+        <div class="small text-white-50 text-uppercase fw-bold">Payment Total</div>
+        <div class="fs-4 fw-bold">₹{{ "{:,.2f}".format(payment.total_amount) }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body py-3">
+        <div class="small text-muted text-uppercase fw-bold">Date</div>
+        <div class="fs-5 fw-semibold">{{ payment.payment_date.strftime("%d %b %Y") }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body py-3">
+        <div class="small text-muted text-uppercase fw-bold">Vendor / Payee</div>
+        <div class="fs-5 fw-semibold">{{ payment.vendor.name if payment.vendor else (payment.payee_name or "—") }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body py-3">
+        <div class="small text-muted text-uppercase fw-bold">Mode</div>
+        <div class="fs-5 fw-semibold">{{ payment.payment_mode.value.replace("_", " ") }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<form method="post" action="/vendor-payments/{{ payment.id }}/edit-allocations" id="editAllocForm">
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+      <span class="fw-bold"><i class="bi bi-list-check me-1 text-primary"></i>Bill Allocations</span>
+      <div class="d-flex align-items-center gap-3">
+        <div class="form-check mb-0">
+          <input class="form-check-input" type="checkbox" id="selectAll">
+          <label class="form-check-label small" for="selectAll">Select All</label>
+        </div>
+        <input type="text" id="searchBills" class="form-control form-control-sm" placeholder="Search bills…" style="width:180px">
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div id="noBillsMsg" class="text-center text-muted py-4" style="display:none">
+        No open bills found.
+      </div>
+      <table class="table table-sm mb-0" id="billsTable">
+        <thead class="table-light">
+          <tr>
+            <th style="width:40px"></th>
+            <th>Bill</th>
+            <th>Location</th>
+            <th class="text-end">Bill Amount (₹)</th>
+            <th class="text-end">Balance (₹)</th>
+            <th style="width:130px">Allocate (₹)</th>
+          </tr>
+        </thead>
+        <tbody id="billsBody">
+          <!-- Populated by JS -->
+        </tbody>
+      </table>
+    </div>
+    <div class="card-footer bg-white">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <span class="text-muted small">Allocated:</span>
+          <strong id="allocTotal" class="ms-1">₹0</strong>
+          <span class="text-muted small ms-3">Remaining:</span>
+          <strong id="allocRemaining" class="ms-1">₹0</strong>
+        </div>
+        <div id="overAllocWarning" class="text-danger small fw-semibold" style="display:none">
+          <i class="bi bi-exclamation-triangle me-1"></i>Over-allocated!
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-3 d-flex gap-2 justify-content-end">
+    <button type="submit" class="btn btn-primary" id="submitBtn">
+      <i class="bi bi-save me-1"></i>Save Allocations
+    </button>
+    <a href="/vendor-payments/{{ payment.id }}" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const ALL_BILLS = {{ bills_data | tojson }};
+const PAYMENT_TOTAL = {{ payment.total_amount }};
+
+function fmt(n) {
+  return '₹' + Number(n).toLocaleString('en-IN', {maximumFractionDigits: 2});
+}
+
+function renderBills(filterText) {
+  const q = (filterText || '').toLowerCase();
+  const filtered = q
+    ? ALL_BILLS.filter(b =>
+        b.description.toLowerCase().includes(q) ||
+        b.location.toLowerCase().includes(q) ||
+        b.payee_name.toLowerCase().includes(q) ||
+        String(b.id).includes(q))
+    : ALL_BILLS;
+
+  const tbody = document.getElementById('billsBody');
+  const table = document.getElementById('billsTable');
+  const noBillsMsg = document.getElementById('noBillsMsg');
+
+  tbody.innerHTML = '';
+
+  if (filtered.length === 0) {
+    table.style.display = 'none';
+    noBillsMsg.style.display = '';
+    updateTotals();
+    return;
+  }
+
+  table.style.display = '';
+  noBillsMsg.style.display = 'none';
+
+  filtered.forEach(b => {
+    const isAllocated = b.current_alloc > 0;
+    const tr = document.createElement('tr');
+    if (isAllocated) tr.classList.add('table-success', 'bg-opacity-25');
+    tr.innerHTML = `
+      <td class="text-center">
+        <input type="checkbox" class="form-check-input bill-check"
+               data-bill-id="${b.id}" data-remaining="${b.remaining}"
+               ${isAllocated ? 'checked' : ''}>
+      </td>
+      <td>
+        <div class="small fw-semibold">${b.description}</div>
+        <div class="text-muted" style="font-size:0.75rem">#${b.id} · ${b.payment_type.replace(/_/g,' ')}${b.due_date ? ' · Due ' + b.due_date : ''}</div>
+      </td>
+      <td class="small">${b.location}</td>
+      <td class="text-end small">${fmt(b.amount)}</td>
+      <td class="text-end small">${fmt(b.remaining)}</td>
+      <td>
+        <input type="number" name="bill_ids" value="${b.id}" style="display:none"
+               class="bill-id-input" data-bill-id="${b.id}" ${isAllocated ? '' : 'disabled'}>
+        <input type="number" name="alloc_amounts" class="form-control form-control-sm alloc-input"
+               data-bill-id="${b.id}" step="0.01" min="0" max="${b.remaining}"
+               value="${isAllocated ? b.current_alloc : b.remaining}"
+               ${isAllocated ? '' : 'disabled'}>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.querySelectorAll('.bill-check').forEach(chk => {
+    chk.addEventListener('change', function () {
+      const billId = this.dataset.billId;
+      const inp = document.querySelector(`.alloc-input[data-bill-id="${billId}"]`);
+      const hiddenId = document.querySelector(`.bill-id-input[data-bill-id="${billId}"]`);
+      inp.disabled = !this.checked;
+      hiddenId.disabled = !this.checked;
+      const row = this.closest('tr');
+      if (this.checked) row.classList.add('table-success', 'bg-opacity-25');
+      else row.classList.remove('table-success', 'bg-opacity-25');
+      updateTotals();
+    });
+  });
+
+  document.querySelectorAll('.alloc-input').forEach(inp => {
+    inp.addEventListener('input', updateTotals);
+  });
+
+  updateTotals();
+}
+
+function updateTotals() {
+  let alloc = 0;
+  document.querySelectorAll('.alloc-input:not([disabled])').forEach(inp => {
+    alloc += parseFloat(inp.value) || 0;
+  });
+
+  const remaining = PAYMENT_TOTAL - alloc;
+  document.getElementById('allocTotal').textContent = fmt(alloc);
+  document.getElementById('allocRemaining').textContent = fmt(remaining);
+
+  const warning = document.getElementById('overAllocWarning');
+  const btn = document.getElementById('submitBtn');
+  if (alloc > PAYMENT_TOTAL + 0.01) {
+    warning.style.display = '';
+    btn.disabled = true;
+  } else {
+    warning.style.display = 'none';
+    btn.disabled = false;
+  }
+}
+
+document.getElementById('selectAll').addEventListener('change', function () {
+  document.querySelectorAll('.bill-check').forEach(chk => {
+    chk.checked = this.checked;
+    const billId = chk.dataset.billId;
+    const inp = document.querySelector(`.alloc-input[data-bill-id="${billId}"]`);
+    const hiddenId = document.querySelector(`.bill-id-input[data-bill-id="${billId}"]`);
+    if (inp) inp.disabled = !this.checked;
+    if (hiddenId) hiddenId.disabled = !this.checked;
+    const row = chk.closest('tr');
+    if (this.checked) row.classList.add('table-success', 'bg-opacity-25');
+    else row.classList.remove('table-success', 'bg-opacity-25');
+  });
+  updateTotals();
+});
+
+document.getElementById('searchBills').addEventListener('input', function () {
+  renderBills(this.value);
+});
+
+renderBills('');
+</script>
+{% endblock %}
